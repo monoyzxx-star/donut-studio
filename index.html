@@ -58,9 +58,9 @@ function shape(c,k,col,seed=0){
 function ring(c,R,r,w){c.beginPath();for(let i=0;i<=120;i++){const a=i/120*TAU,q=R+w*(Math.sin(a*7)+Math.sin(a*11+2)*.6);c[i?'lineTo':'moveTo'](500+Math.cos(a)*q,500+Math.sin(a)*q)}c.closePath();c.moveTo(500+r,500);c.arc(500,500,r,0,TAU,true);c.closePath()}
 const TXT=e=>`700 70px ${e.font}, cursive`;
 function ext(e,c){if(e.type=='stroke')return Math.max(30,...e.pts.map(p=>Math.hypot(...p)))+e.w;if(e.type=='text'){c.font=TXT(e);return c.measureText(e.text).width/2+10}return e.type=='st'?55:26}
-function tube(c,e){const path=()=>{if(e.type=='text')return;c.beginPath();e.pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));if(e.pts.length<2)c.lineTo(e.pts[0][0]+.1,e.pts[0][1])};c.lineCap=c.lineJoin='round';c.textAlign='center';c.textBaseline='middle';
+function tube(c,e){const path=()=>{if(e.type=='text')return;c.beginPath();e.pts.forEach((p,i)=>{if(!i)return c.moveTo(...p);const n=e.pts[i+1];n?c.quadraticCurveTo(...p,(p[0]+n[0])/2,(p[1]+n[1])/2):c.lineTo(...p)});if(e.pts.length<2)c.lineTo(e.pts[0][0]+.1,e.pts[0][1])};c.lineCap=c.lineJoin='round';c.textAlign='center';c.textBaseline='middle';
  const draw=(col,w,dx,dy)=>{c.save();c.translate(dx,dy);if(e.type=='text'){c.font=TXT(e);c.lineWidth=w;c.strokeStyle=col;c.strokeText(e.text,0,0);c.fillStyle=col;c.fillText(e.text,0,0)}else{path();c.lineWidth=w;c.strokeStyle=col;c.stroke()}c.restore()};
- const w=e.type=='text'?7:e.w;c.shadowColor='#3008';c.shadowBlur=6;c.shadowOffsetY=5;draw(e.color,w,0,0);c.shadowColor='transparent';if(e.type=='stroke'){draw('#0002',w*.8,1,2);draw(e.color,w*.6,-1,-1);draw('#fff6',w*.18,-w*.15,-w*.18)}else draw('#fff4',1,-2,-2)}
+ const w=e.type=='text'?7:e.w;c.shadowColor='#3008';c.shadowBlur=6;c.shadowOffsetY=5;draw(e.color,w,0,0);c.shadowColor='transparent';if(e.type=='stroke'){draw('#0002',w*.8,1,2);draw(e.color,w*.6,-1,-1);draw('#fff6',w*.18,-w*.15,-w*.18)}else draw('#fff4',1,-2,-2);if(e.type=='stroke'&&e.depth!=null){const k=e.depth;if(k>.5){draw('#fff',w*(k-.5)*.22,-w*.18,-w*.2)}for(const [x,y] of[e.pts[0],e.pts.at(-1)]){c.shadowColor='#3008';c.shadowBlur=4+k*6;c.shadowOffsetY=2+k*6;ell(c,x,y,w*(.55+k*.3),w*(.55+k*.3),e.color);c.shadowColor='transparent';ell(c,x-w*.18,y-w*.22,w*.22,w*.14,'#fff9',-.6)}}}
 const BASE={},hs=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n)};
 function nz(x,y){const X=Math.floor(x),Y=Math.floor(y),u=x-X,v=y-Y,a=u*u*(3-2*u),b=v*v*(3-2*v);return (hs(X,Y)*(1-a)+hs(X+1,Y)*a)*(1-b)+(hs(X,Y+1)*(1-a)+hs(X+1,Y+1)*a)*b}
 const cl=v=>v<0?0:v>1?1:v,wob=a=>Math.sin(a*7)+Math.sin(a*11+2)*.6;
@@ -76,7 +76,7 @@ function base(name){if(BASE[name])return BASE[name];const N=1200,cv=document.cre
   p[(py*N+px)*4+3]=255*al0}
  c.putImageData(im,0,0);return BASE[name]=cv}
 function candy(c,path,col){c.save();c.beginPath();path();c.fillStyle=col;c.fill();c.shadowColor='transparent';c.clip();let g=c.createLinearGradient(-14,-18,14,18);[[0,'#fff9'],[.35,'#fff1'],[.65,'#0000'],[1,'#0006']].forEach(q=>g.addColorStop(...q));c.fillStyle=g;c.fill();c.lineWidth=3;c.strokeStyle='#0003';c.stroke();c.restore()}
-function donut(c,d,sel){
+function whole(c,d,sel){
  c.save();c.shadowColor='#4a200066';c.shadowBlur=30;c.shadowOffsetY=24;c.drawImage(base(d.glaze),0,0,1000,1000);c.restore();
  c.save();ring(c,396,146,9);c.clip();
  for(const e of d.els){c.save();c.translate(e.x,e.y);c.rotate(e.r*Math.PI/180);c.scale(e.s,e.s);if(e.type=='stroke'||e.type=='text')tube(c,e);else{c.shadowColor='#2a0f00aa';c.shadowBlur=3;c.shadowOffsetX=1;c.shadowOffsetY=3;shape(c,e.kind,e.color,e.seed)}c.restore()}
@@ -85,14 +85,17 @@ function donut(c,d,sel){
 const COLS={4:2,6:3,9:3};
 function render(target,st,size,bg,sel,ui){
  const cv=target||document.createElement('canvas'),box=st.view=='box',cols=COLS[st.n],rows=st.n/cols,H=box?Math.round(size*(rows*300+260)/(cols*300+80)):size;cv.width=size;cv.height=H;const c=cv.getContext('2d');
- if(bg){c.fillStyle='#fff3d9';c.fillRect(0,0,size,H)}
- if(!box){c.scale(size/1000,size/1000);donut(c,st.slots[st.cur]||blank(),sel);return cv}
+ if(bg){const q=BG[bg]||BG.기본,g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,q[0]);g.addColorStop(1,q[1]);c.fillStyle=g;c.fillRect(0,0,size,H)}
+ if(!box){c.scale(size/1000,size/1000);if(bg&&bg!='기본')ell(c,500,540,480,440,'#ffffffcc');donut(c,st.slots[st.cur]||blank(),sel);if(st.caption){c.font='700 46px Gaegu, cursive';c.textAlign='center';ell(c,500,960,290,36,'#fffdf7');c.fillStyle='#5a3a26';c.fillText(st.caption,500,976)}return cv}
  c.scale(size/(cols*300+80),size/(cols*300+80));const w=cols*300+40;
  const rect=(x,y,a,b,f)=>{c.fillStyle=f;c.beginPath();c.roundRect(x,y,a,b,18);c.fill()};
  rect(40,15,w,170,'#f1ece2');rect(55,28,w-30,144,'#fffefb');c.fillStyle='#a8734f';c.font='700 46px Gaegu, cursive';c.textAlign='center';c.fillText('도넛 스튜디오',w/2+20,115);
- rect(20,200,w+40,rows*300+45,'#e8e0d2');rect(20,190,w+40,rows*300+40,'#fffefb');
+ rect(20,200,w+40,rows*300+45,'#e8e0d2');const wr=st.wrap||{};rect(20,190,w+40,rows*300+40,BOXC[wr.color]||'#fffefb');
  st.slots.slice(0,st.n).forEach((d,i)=>{const x=40+i%cols*300+10,y=210+(i/cols|0)*300;rect(x,y,280,280,'#f3eee3');c.save();c.translate(x,y);c.scale(.28,.28);if(d)donut(c,d);c.restore();
   if(!d&&ui){c.fillStyle='#a99';c.font='30px sans-serif';c.fillText('빈 칸 '+(i+1),x+140,y+150)}if(ui&&i==st.cur){c.strokeStyle='#ff6f91';c.lineWidth=7;c.strokeRect(x+4,y+4,272,272)}});
+ const rb=RIB[wr.ribbon],B=210+rows*300;if(rb){c.fillStyle=rb;c.fillRect(70,15,26,175);c.fillRect(40,166,w,14);c.save();c.translate(83,170);c.scale(.8,.8);shape(c,'ribbon',rb);c.restore()}
+ if(wr.seal&&wr.seal!='없음'){ell(c,w-25,100,48,48,'#fff');c.font='50px sans-serif';c.fillText(wr.seal,w-25,118)}
+ if(wr.to||wr.msg){c.font='700 24px Gaegu, cursive';c.fillStyle='#8a5a36';c.fillText((wr.to?wr.to+'에게  ':'')+(wr.msg||''),w/2+20,149)}
  return cv}
 function onDonut(){const a=rnd(0,TAU),r=rnd(190,355);return{x:500+Math.cos(a)*r,y:500+Math.sin(a)*r}}
 const item=(type,o)=>({id:uid(),type,x:500,y:240,s:1,r:0,seed:Math.random()*99|0,...o});
@@ -106,8 +109,8 @@ function Thumb({k}){const r=useRef();useEffect(()=>{const c=r.current.getContext
 const load=()=>{try{const v=JSON.parse(localStorage.getItem('donut-v1'));if(v&&v.slots)return v}catch(e){}return{slots:[blank(),...Array(8).fill(null)],cur:0,n:6,view:'donut'}};
 function App(){
  const [hist,setH]=useState(()=>({past:[],now:load(),next:[]})),st=hist.now;
- const [tab,setTab]=useState('glaze'),[tool,setTool]=useState('select'),[sel,setSel]=useState(null),[pen,setPen]=useState(PEN['핑크']),[w,setW]=useState(20),[text,setText]=useState('사랑해'),[font,setFont]=useState('Gaegu'),[kind,setKind]=useState('pw'),[save,setSave]=useState(null),[msg,setMsg]=useState(''),[,redraw]=useState(0);
- const cv=useRef(),drag=useRef(null),dl=useRef(null),dlg=useRef();
+ const [tab,setTab]=useState('glaze'),[tool,setTool]=useState('select'),[sel,setSel]=useState(null),[pen,setPen]=useState(PEN['핑크']),[w,setW]=useState(20),[depth,setDepth]=useState(.6),[text,setText]=useState('사랑해'),[font,setFont]=useState('Gaegu'),[kind,setKind]=useState('pw'),[save,setSave]=useState(null),[msg,setMsg]=useState(''),[,redraw]=useState(0);
+ const more=useRef(),cv=useRef(),drag=useRef(null),dl=useRef(null),dlg=useRef();
  const d=st.slots[st.cur]||blank(),cur=d.els.find(e=>e.id==sel);
  const commit=fn=>setH(H=>({past:[...H.past,H.now].slice(-60),now:fn(H.now),next:[]}));
  const patch=fn=>setH(H=>({...H,now:fn(H.now)}));
@@ -127,7 +130,8 @@ function App(){
  const hit=(x,y)=>{const c=cv.current.getContext('2d');return[...d.els].reverse().find(e=>{if(e.type=='stroke'){const a=-e.r*Math.PI/180,dx=x-e.x,dy=y-e.y,u=(dx*Math.cos(a)-dy*Math.sin(a))/e.s,v=(dx*Math.sin(a)+dy*Math.cos(a))/e.s;return e.pts.some(p=>Math.hypot(p[0]-u,p[1]-v)<e.w/2+14)}return Math.hypot(x-e.x,y-e.y)<ext(e,c)*e.s})};
  const down=ev=>{ev.preventDefault();cv.current.setPointerCapture(ev.pointerId);const [x,y]=pos(ev);
   if(st.view=='box'){const k=cv.current.width/(COLS[st.n]*300+80),col=Math.floor((x/k-50)/300),row=Math.floor((y/k-210)/300),i=row*COLS[st.n]+col;if(col>=0&&col<COLS[st.n]&&row>=0&&i<st.n){patch(s=>({...s,cur:i}));setSel(null)}return}
-  if(tool=='draw'){if(!onSurface(x,y))return;const e=item('stroke',{x,y,pts:[[0,0]],w,color:pen});commit(withD(o=>({...o,els:[...o.els,e]})));drag.current={draw:e};return}
+  if(tool=='draw'){if(!onSurface(x,y))return;const e=item('stroke',{x,y,pts:[[0,0]],w:ev.pointerType=='pen'?w*(.5+ev.pressure):w,depth,color:pen});commit(withD(o=>({...o,els:[...o.els,e]})));drag.current={draw:e};return}
+  const br=Math.hypot(x-500,y-500);if(more.current=='bite'&&br>330&&br<445){commit(withD(o=>({...o,ba:o.bite?o.ba:Math.atan2(y-500,x-500),bite:Math.min(3,(o.bite||0)+1)})));return}
   const e=hit(x,y);
   if(tool=='erase'){if(e)remove(e.id);return}
   if(tool=='place'){if(onSurface(x,y)){add(item('top',{kind,x,y,r:rnd(0,360)}));setTool('place')}return}
@@ -139,16 +143,16 @@ function App(){
  const dropIt=ev=>{ev.preventDefault();const [t,k]=ev.dataTransfer.getData('text').split(':'),[x,y]=pos(ev);if(st.view=='donut'&&k&&onSurface(x,y))add(item(t,{kind:k,color:pen,x,y}))};
  const tune=(key,val)=>patch(mapEl(sel,{[key]:val}));
  const btn=(label,on,active,extra)=>h('button',{key:label,onClick:on,className:active?'on':'',...extra},label);
- const swatches=(map,val,on)=>h('div',{className:'row'},Object.entries(map).map(([n,c])=>h('button',{key:n,className:'it'+(val==n||val==c?' on':''),onClick:()=>on(n,c)},h('i',{style:{width:36,height:36,borderRadius:20,background:`radial-gradient(circle at 35% 30%,#fff9,${c} 45%)`}}),n)));
- const tiles=(map,type)=>h('div',{className:'row'},Object.entries(map).map(([k,n])=>h('button',{key:k,className:'it'+(tool=='place'&&kind==k?' on':''),draggable:true,onDragStart:e=>e.dataTransfer.setData('text',type+':'+k),onClick:()=>{if(type=='st')add(item('st',{kind:k,color:pen}));else{setKind(k);setTool('place');setSel(null)}}},h(Thumb,{k}),n)));
+ const swatches=(map,val,on)=>h('div',{className:'row'},Object.entries(map).filter(([n])=>!st.ch||n==(map==GL?st.ch.g:st.ch.p)).map(([n,c])=>h('button',{key:n,className:'it'+(val==n||val==c?' on':''),onClick:()=>on(n,c)},h('i',{style:{width:36,height:36,borderRadius:20,background:`radial-gradient(circle at 35% 30%,#fff9,${c} 45%)`}}),n)));
+ const tiles=(map,type)=>h('div',{className:'row'},Object.entries(map).filter(([k])=>!st.ch||k==(type=='st'?st.ch.s:st.ch.t)).map(([k,n])=>h('button',{key:k,className:'it'+(tool=='place'&&kind==k?' on':''),draggable:true,onDragStart:e=>e.dataTransfer.setData('text',type+':'+k),onClick:()=>{if(type=='st')add(item('st',{kind:k,color:pen}));else{setKind(k);setTool('place');setSel(null)}}},h(Thumb,{k}),n)));
  const addText=t=>t.trim()&&add(item('text',{text:t,font,color:pen}));
  const panel={
   glaze:()=>swatches(GL,d.glaze,n=>commit(withD(x=>({...x,glaze:n})))),
-  pen:()=>[swatches(PEN,pen,(n,c)=>{setPen(c);setTool('draw');setSel(null)}),h('label',{key:'w'},'선 굵기 ',h('input',{type:'range',min:8,max:48,value:w,onChange:e=>setW(+e.target.value)}))],
+  pen:()=>[swatches(PEN,pen,(n,c)=>{setPen(c);setTool('draw');setSel(null)}),h('label',{key:'w'},'선 굵기 ',h('input',{type:'range',min:8,max:48,value:w,onChange:e=>setW(+e.target.value)})),h('label',{key:'d'},'짜는 압력(입체감) ',h('input',{type:'range',min:0,max:1,step:.1,value:depth,onChange:e=>setDepth(+e.target.value)}))],
   text:()=>[h('div',{key:'t',className:'row'},['생일 축하해','사랑해','고마워','축하해','행운을 빌어'].map(t=>btn(t,()=>addText(t)))),h('input',{key:'i',value:text,maxLength:30,'aria-label':'문구',onChange:e=>setText(e.target.value)}),h('select',{key:'f',value:font,'aria-label':'글씨체',onChange:e=>{setFont(e.target.value);if(cur?.type=='text')commit(mapEl(sel,{font:e.target.value}))}},Object.entries(FONT).map(([n,v])=>h('option',{key:v,value:v},n))),btn('문구 올리기',()=>addText(text)),swatches(PEN,pen,(n,c)=>{setPen(c);if(cur?.type=='text')commit(mapEl(sel,{color:c}))})],
   sticker:()=>tiles(ST,'st'),top:()=>[h('button',{key:'s',className:'big',onClick:sprinkle},'✨ '+TP[kind]+' 골고루 뿌리기'),tiles(TP,'top')]};
- const openSave=()=>setSave({target:st.view,fmt:'png',size:2000,alpha:false});
- const out=save&&{...st,view:save.target},bg=save&&(save.fmt=='jpg'||!save.alpha);
+ const openSave=o=>setSave({target:st.view,fmt:'png',size:2000,alpha:false,bg:'기본',...(o?.nativeEvent?{}:o)});
+ const out=save&&{...st,view:save.target,caption:save.caption},bg=save&&(save.fmt=='jpg'||!save.alpha)&&save.bg;
  const download=()=>{const now=new Date(),name=`DONUT_STUDIO_${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}.${save.fmt}`;
   render(null,out,save.size,bg).toBlob(async b=>{try{if(dl.current)await dl.current.save({filename:name,data:b});else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}setMsg(name+' 저장을 요청했어요')}catch(e){setMsg('저장되지 않았어요. 다시 눌러 주세요')}},save.fmt=='jpg'?'image/jpeg':'image/png',.95)};
  const opt=(key,list)=>h('div',{className:'row'},list.map(([v,l])=>btn(l,()=>setSave({...save,[key]:v}),save[key]==v)));
@@ -158,16 +162,55 @@ function App(){
    h('section',null,h('div',{id:'stage',style:{margin:'auto'}},h('canvas',{ref:cv,onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:up,onDragOver:e=>e.preventDefault(),onDrop:dropIt,'aria-label':'도넛 편집 화면'})),
     h('p',{role:'status'},msg||(st.view=='box'?`${st.cur+1}번 칸 선택됨`:tool=='draw'?'초코펜: 도넛 위를 끌어 그려요':tool=='place'?TP[kind]+': 도넛을 눌러 올려요':tool=='erase'?'지우개: 지울 장식을 눌러요':'장식을 눌러 선택하고 끌어 옮겨요')),
     cur&&st.view=='donut'&&h('div',{className:'row'},[['크기','s',.3,2.5,.05],['회전','r',0,360,1]].map(([l,k,a,b,s])=>h('label',{key:k},l,h('input',{type:'range',min:a,max:b,step:s,value:cur[k],onPointerDown:()=>commit(x=>x),onKeyDown:()=>commit(x=>x),onChange:e=>tune(k,+e.target.value)}))),btn('삭제',()=>remove(sel))),
-    h('div',{className:'row'},btn('선택',()=>setTool('select'),tool=='select'),btn('↩ 되돌리기',undo,false,{disabled:!hist.past.length}),btn('↪ 다시 실행',redo,false,{disabled:!hist.next.length}),btn('지우개',()=>{setTool('erase');setSel(null)},tool=='erase'),btn('모두 지우기',()=>{setSel(null);commit(withD(x=>({...x,els:[]})))}),btn('🎲 랜덤',()=>{setSel(null);commit(withD(random))}),btn('💾 저장',openSave))),
+    h('div',{className:'row'},btn('선택',()=>setTool('select'),tool=='select'),btn('↩ 되돌리기',undo,false,{disabled:!hist.past.length}),btn('↪ 다시 실행',redo,false,{disabled:!hist.next.length}),btn('지우개',()=>{setTool('erase');setSel(null)},tool=='erase'),btn('모두 지우기',()=>{setSel(null);commit(withD(x=>({...x,els:[]})))}),btn('🎲 랜덤',()=>{if(st.ch)return setMsg('챌린지 중에는 랜덤을 쓸 수 없어요');setSel(null);commit(withD(random))}),btn('💾 저장',openSave))),
    st.view=='donut'?h('aside',null,h('nav',{className:'tabs'},[['glaze','🎨\n글레이즈'],['pen','🍫\n초코펜'],['text','✏️\n글씨'],['sticker','🎀\n스티커'],['top','✨\n토핑']].map(([k,l])=>btn(l,()=>{setTab(k);setTool(k=='pen'?'draw':'select')},tab==k))),panel[tab]())
    :h('aside',null,h('b',null,'박스 크기'),h('div',{className:'row'},[4,6,9].map(n=>btn(n+'구',()=>commit(s=>({...s,n,cur:Math.min(s.cur,n-1)})),st.n==n))),
      btn('이 칸의 도넛 꾸미기',()=>commit(s=>({...withD(x=>x)(s),view:'donut'}))),
      h('label',null,'이 칸에 담기 ',h('select',{value:'',onChange:e=>{const i=+e.target.value;commit(s=>({...s,slots:s.slots.map((x,j)=>j==s.cur?JSON.parse(JSON.stringify(s.slots[i])):x)}))}},h('option',{value:''},'도넛 복사해 오기'),st.slots.map((x,i)=>x&&i!=st.cur&&h('option',{key:i,value:i},`${i+1}번 도넛`)))),
-     btn('랜덤 도넛 담기',()=>commit(withD(random))),btn('이 칸 비우기',()=>commit(s=>({...s,slots:s.slots.map((x,i)=>i==s.cur?null:x)}))))),
+     btn('랜덤 도넛 담기',()=>commit(withD(random))),btn('이 칸 비우기',()=>commit(s=>({...s,slots:s.slots.map((x,i)=>i==s.cur?null:x)})))),
+  h(MoreTab,{key:'m',tabRef:more,st,d,commit,patch,withD,openSave,setSel,go:()=>{setTool('select');scrollTo(0,0)}})),
   save&&h('dialog',{ref:dlg,onClose:()=>setSave(null)},h('b',null,'저장 미리보기'),
    h('img',{alt:'저장될 이미지',src:render(null,out,500,bg).toDataURL(),style:{width:'100%'}}),
-   opt('target',[['donut','도넛 1개'],['box','박스 전체']]),opt('fmt',[['png','PNG'],['jpg','JPG']]),opt('size',[[1000,'1000px'],[2000,'2000px'],[4000,'4000px']]),
+   opt('bg',Object.keys(BG).map(k=>[k,k])),opt('target',[['donut','도넛 1개'],['box','박스 전체']]),opt('fmt',[['png','PNG'],['jpg','JPG']]),opt('size',[[1000,'1000px'],[2000,'2000px'],[4000,'4000px']]),
    save.fmt=='png'&&opt('alpha',[[false,'배경 포함'],[true,'투명 배경']]),h('div',{className:'row'},btn('다운로드',download),btn('닫기',()=>dlg.current.close())),h('p',{role:'status'},msg)))
 }
+const BG={기본:['#fff3d9','#fff3d9'],딸기:['#ffe3ea','#ffb3c4'],민트:['#e6fbf2','#a9e4cf'],나무:['#c99a6b','#8a5a36'],밤:['#3b3355','#171326']};
+const BOXC={흰색:'#fffefb',분홍:'#ffd3dd',노랑:'#ffe89a',민트:'#cdf1e2',갈색:'#c9a17a'},RIB={없음:'',빨강:'#d8293f',분홍:'#ff7fa0',파랑:'#5b9bd5',금색:'#d9a62e'},SEAL=['없음','💗','⭐','🎀','🎂'];
+function donut(c,d,sel){if(!d.bite)return whole(c,d,sel);const k=c.getTransform().a||1,o=document.createElement('canvas');o.width=o.height=Math.ceil(1000*k);const q=o.getContext('2d');q.scale(k,k);whole(q,d,sel);
+ const holes=[];[0,.34,-.34].slice(0,d.bite).forEach(off=>{const a=d.ba+off;holes.push([500+Math.cos(a)*440,500+Math.sin(a)*440,85]);for(let i=-3;i<=3;i++){const b=a+i*.055;holes.push([500+Math.cos(b)*(365+i*i*6),500+Math.sin(b)*(365+i*i*6),27])}});
+ q.globalCompositeOperation='source-atop';holes.forEach(([x,y,r])=>ell(q,x,y,r+24,r+24,'#d99a4e'));holes.forEach(([x,y,r])=>ell(q,x,y,r+18,r+18,'#f6d99c'));
+ holes.forEach(([x,y,r],j)=>{for(let i=0;i<22;i++){const a=i*2.4+j,m=r+4+hs(i,j)*13;ell(q,x+Math.cos(a)*m,y+Math.sin(a)*m,2+hs(j,i)*4,2+hs(i,i)*3,i%3?'#c88c45aa':'#fff1cdcc')}});
+ q.globalCompositeOperation='destination-out';holes.forEach(([x,y,r])=>ell(q,x,y,r,r,'#000'));c.drawImage(o,0,0,1000,1000);
+ for(let i=0;i<d.bite*9;i++){const a=d.ba+(hs(i,3)-.5),m=445+hs(i,7)*40;ell(c,500+Math.cos(a)*m,500+Math.sin(a)*m,3+hs(i,1)*7,3+hs(i,2)*5,'#e3ae62',i)}}
+const day=()=>new Date().toLocaleDateString('sv');
+const MIS=[['딸기 파티: 딸기 글레이즈 + 하트 2개',d=>d.glaze=='딸기'&&d.els.filter(e=>e.kind=='heart'||e.kind=='sh').length>=2],['말차 정원: 말차 글레이즈 + 꽃 1개',d=>d.glaze=='말차'&&d.els.some(e=>e.kind=='flower')],['생일 도넛: 글씨 1개 + 토핑 10개',d=>d.els.some(e=>e.type=='text')&&d.els.filter(e=>e.type=='top').length>=10],['진주 공주: 진주 8개',d=>d.els.filter(e=>/^p[wpsgm]$/.test(e.kind)).length>=8],['초코 장인: 초코펜 선 3개',d=>d.els.filter(e=>e.type=='stroke').length>=3],['밤하늘: 블루베리 + 별 3개',d=>d.glaze=='블루베리'&&d.els.filter(e=>e.kind=='star'||e.kind=='ss').length>=3]];
+const QUIZ=[['쉬는 날에는?',['산책','집에서 뒹굴','친구와 파티']],['끌리는 맛은?',['상큼','진한 단맛','쌉싸름']],['좋아하는 분위기는?',['화사함','차분함','반짝임']]];
+const RES=[['햇살 레몬 도넛','레몬','sc'],['포근 초코 도넛','밀크 초콜릿','chip'],['반짝 딸기 도넛','딸기','sh'],['차분 말차 도넛','말차','almond']];
+const scatter=(kind,n,where)=>[...Array(n)].map(()=>{let p;do p=onDonut();while(where=='top'&&p.y>430||where=='outer'&&Math.hypot(p.x-500,p.y-500)<290);return item('top',{kind,...p,r:rnd(0,360),s:rnd(.8,1.05)})});
+async function pack(d){const z=new Blob([JSON.stringify(d)]).stream().pipeThrough(new CompressionStream('deflate-raw'));return 'DN1.'+btoa(String.fromCharCode(...new Uint8Array(await new Response(z).arrayBuffer())))}
+async function unpack(t){const u=Uint8Array.from(atob(t.trim().slice(4)),c=>c.charCodeAt(0)),d=JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+ const num=v=>Number.isFinite(v);if(!GL[d.glaze]||!d.els.every(e=>['x','y','s','r'].every(k=>num(e[k]))&&(e.type!='stroke'||e.pts.every(p=>p.every(num)))))throw 0;return d}
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+function MoreTab({tabRef,...p}){return h(More,{...p,tabRef})}
+function More({tabRef,st,d,commit,patch,withD,go,openSave,setSel}){
+ const [t,setT]=useState('shake'),[amt,setAmt]=useState(30),[where,setW]=useState('all'),[kind,setK]=useState('sc'),[ans,setAns]=useState([]),[book,setBook]=useState(()=>store('donut-book')||[]),[name,setName]=useState(''),[code,setCode]=useState(''),[note,setNote]=useState(''),sh=useRef(null);tabRef.current=t;
+ const b=(l,on,a,x)=>h('button',{key:l,onClick:on,className:a?'on':'',...x},l),row=(...c)=>h('div',{className:'row'},...c);
+ const drop=n=>patch(withD(x=>({...x,els:[...x.els,...scatter(st.ch?st.ch.t:kind,n,where)]})));
+ const start=()=>{setSel(null);commit(withD(x=>x))};
+ const set=o=>patch(s=>({...s,wrap:{...s.wrap,...o}}));
+ const mis=MIS[Math.floor(Date.parse(day())/864e5)%MIS.length],done=mis[1](d),w=st.wrap||{};
+ const keepBook=v=>{if(store('donut-book',v)){setBook(v);setNote('저장했어요')}else setNote('저장 공간이 부족해요. 오래된 도넛을 지워 주세요')};
+ const views={
+  shake:()=>[row(h('select',{'aria-label':'뿌릴 토핑',value:st.ch?st.ch.t:kind,disabled:!!st.ch,onChange:e=>setK(e.target.value)},Object.entries(TP).map(([k,n])=>h('option',{key:k,value:k},n))),h('label',null,`양 ${amt} `,h('input',{type:'range',min:10,max:80,value:amt,onChange:e=>setAmt(+e.target.value)})),[['all','전체'],['top','위쪽'],['outer','바깥쪽']].map(([v,l])=>b(l,()=>setW(v),where==v))),
+   h('button',{key:'j',id:'jar',style:{fontSize:56,touchAction:'none',display:'block',margin:'8px auto'},'aria-label':'토핑 통 흔들기',onPointerDown:e=>{e.currentTarget.setPointerCapture(e.pointerId);start();sh.current={x:e.clientX,y:e.clientY,m:0,n:0}},onPointerMove:e=>{const g=sh.current;if(!g)return;const dx=e.clientX-g.x;g.m+=Math.abs(dx)+Math.abs(e.clientY-g.y);g.x=e.clientX;g.y=e.clientY;e.currentTarget.style.transform=`rotate(${Math.max(-35,Math.min(35,dx*4))}deg)`;if(g.m>60){g.m=0;g.n++;drop(Math.ceil(amt/8))}},onPointerUp:e=>{e.currentTarget.style.transform='';if(sh.current&&!sh.current.n)drop(amt);sh.current=null},onKeyDown:e=>{if(e.key=='Enter'){start();drop(amt)}}},'🫙'),h('p',{key:'p'},'통을 잡고 좌우로 흔드세요. 한 번 누르면 한꺼번에 뿌려요.')],
+  bite:()=>[h('p',{key:'p'},`도넛 가장자리를 누르면 한입씩 베어 먹어요 (${d.bite||0}/3)`),row(b('원래대로',()=>commit(withD(x=>({...x,bite:0})))))],
+  mission:()=>[h('p',{key:'p'},mis[0]),h('p',{key:'q'},done?'✅ 미션 완료!':'아직 도전 중이에요'),done&&row(b('미션 결과 이미지 저장',()=>openSave({caption:'미션 완료! '+day()})))],
+  quiz:()=>ans.length<3?[h('p',{key:'p'},QUIZ[ans.length][0]),row(QUIZ[ans.length][1].map((l,i)=>b(l,()=>setAns([...ans,i]))))]:(()=>{const r=RES[(ans[0]+ans[1]*2+ans[2])%4];return[h('p',{key:'p'},'당신은 '+r[0]),row(b('이 스타일로 꾸미기',()=>{commit(s=>({...withD(x=>({...x,glaze:r[1],bite:0,els:scatter(r[2],30,'all')}))(s),view:'donut',ch:null}));go()}),b('다시 하기',()=>setAns([])))]})(),
+  wrap:()=>[row('상자 ',Object.keys(BOXC).map(k=>b(k,()=>set({color:k}),(w.color||'흰색')==k))),row('리본 ',Object.keys(RIB).map(k=>b(k,()=>set({ribbon:k}),(w.ribbon||'없음')==k))),row('스티커 ',SEAL.map(k=>b(k,()=>set({seal:k}),(w.seal||'없음')==k))),row(h('input',{placeholder:'받는 사람',maxLength:12,value:w.to||'',onChange:e=>set({to:e.target.value})}),h('input',{placeholder:'메시지',maxLength:24,value:w.msg||'',onChange:e=>set({msg:e.target.value})}),b('포장 미리보기',()=>patch(s=>({...s,view:'box'}))),b('포장 이미지 저장',()=>openSave({target:'box'})))],
+  book:()=>[row(h('input',{placeholder:'도넛 이름',maxLength:20,value:name,onChange:e=>setName(e.target.value)}),b('컬렉션에 담기',()=>{keepBook([{id:uid(),name:name||'이름 없는 도넛',date:day(),d,img:render(null,{...st,view:'donut'},160,false).toDataURL()},...book]);setName('')})),row(book.map(x=>h('div',{key:x.id,className:'it'},h('img',{src:x.img,width:72,alt:''}),x.name,h('small',null,x.date),b('불러오기',()=>{setSel(null);commit(s=>({...withD(()=>x.d)(s),view:'donut'}));go()}),b('지우기',()=>keepBook(book.filter(y=>y.id!=x.id))))))],
+  draw:()=>[row(b('새로 뽑기',()=>{setSel(null);commit(s=>({...withD(()=>blank())(s),view:'donut',ch:{g:pick(Object.keys(GL)),p:pick(Object.keys(PEN)),t:pick(Object.keys(TP)),s:pick(Object.keys(ST))}}));go()}),st.ch&&b('챌린지 끝내기',()=>commit(s=>({...s,ch:null})))),st.ch&&h('p',{key:'p'},`이것만 사용: ${st.ch.g} 글레이즈, ${st.ch.p} 펜, ${TP[st.ch.t]}, ${ST[st.ch.s]}`)],
+  share:()=>[h('p',{key:'p'},'편집 가능한 공유: 디자인 코드 (받은 사람이 수정할 수 있어요)'),h('textarea',{key:'t',rows:3,style:{width:'100%'},value:code,'aria-label':'디자인 코드',onChange:e=>setCode(e.target.value)}),row(b('코드 만들기',async()=>{const c=await pack(d);setCode(c);try{await navigator.clipboard.writeText(c);setNote('코드를 복사했어요')}catch(e){setNote('코드를 직접 복사해 주세요')}}),b('코드 불러오기',async()=>{try{const x=await unpack(code);setSel(null);commit(s=>({...withD(()=>x)(s),view:'donut',ch:null}));setNote('불러왔어요')}catch(e){setNote('올바른 디자인 코드가 아니에요')}})),h('p',{key:'q'},'이미지 공유: 그림 파일만 보내요 (수정 불가)'),row(b('이미지 공유',()=>render(null,{...st,view:'donut'},1500,'기본').toBlob(async blob=>{const files=[new File([blob],'donut.png',{type:'image/png'})];try{if(!navigator.canShare?.({files}))throw 0;await navigator.share({files})}catch(e){if(e?.name!='AbortError')openSave({target:'donut'})}})))],
+  photo:()=>[h('p',{key:'p'},'배경을 골라 미리 보고 PNG·JPG로 저장해요'),row(b('📸 포토 스튜디오 열기',()=>openSave({bg:'딸기'})))]};
+ return h('section',{id:'more',style:{gridColumn:'1/-1'}},row([['shake','🫙 흔들기'],['bite','😋 한입'],['mission','🎯 오늘의 미션'],['quiz','💭 성격 테스트'],['wrap','🎀 포장'],['book','📒 컬렉션'],['draw','🎁 재료 뽑기'],['share','🔗 공유'],['photo','📸 포토']].map(([k,l])=>b(l,()=>{setT(k);setNote('')},t==k))),views[t](),h('p',{role:'status'},note))}
 ReactDOM.createRoot(document.getElementById('app')).render(h(App));
 </script></body></html>
